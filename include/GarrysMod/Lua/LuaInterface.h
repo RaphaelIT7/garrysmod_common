@@ -41,7 +41,7 @@ namespace GarrysMod
 			virtual ILuaObject *GetObject( int index ) = 0;
 			virtual void PushLuaObject( ILuaObject *obj ) = 0;
 			virtual void PushLuaFunction( CFunc func ) = 0;
-			virtual void LuaError( const char *err, int index ) = 0;
+			virtual void RemoveThisFunction( const char *err, int index ) = 0; // Formerly named LuaError
 			virtual void TypeError( const char *name, int index ) = 0;
 			virtual void CallInternal( int args, int rets ) = 0;
 			virtual void CallInternalNoReturns( int args ) = 0;
@@ -85,14 +85,14 @@ namespace GarrysMod
 			virtual void PopPath( ) = 0;
 			virtual const char *GetPath( ) = 0;
 			virtual int GetColor( int index ) = 0;
-			virtual void *PushColor( Color color ) = 0; // ToDo: This seems to return something, but it hasn't been figured out what yet.
+			virtual void PushColor( Color color ) = 0;
 			virtual int GetStack( int level, lua_Debug *dbg ) = 0;
 			virtual int GetInfo( const char *what, lua_Debug *dbg ) = 0;
 			virtual const char *GetLocal( lua_Debug *dbg, int n ) = 0;
 			virtual const char *GetUpvalue( int funcIndex, int n ) = 0;
 			virtual bool RunStringEx( const char *filename, const char *path, const char *stringToRun, bool run, bool printErrors, bool dontPushErrors, bool noReturns ) = 0;
 			virtual size_t GetDataString( int index, const char **str ) = 0;
-			virtual void ErrorFromLua( const char *fmt, ... ) = 0;
+			virtual void ErrorNoHaltStack( const char *fmt, ... ) = 0;
 			// Returns "<nowhere>" if nothing was found.
 			virtual const char *GetCurrentLocation( ) = 0;
 			virtual void MsgColour( const Color &col, const char *fmt, ... ) = 0;
@@ -112,6 +112,7 @@ namespace GarrysMod
 			virtual const char *CheckStringOpt( int iStackPos, const char *def ) = 0;
 			virtual double CheckNumberOpt( int iStackPos, double def ) = 0;
 			virtual int RegisterMetaTable( const char *name, ILuaObject *tbl ) = 0;
+			virtual void FormatError( const char *fmt, ... ) = 0;
 		};
 
 		class CLuaInterface : public ILuaInterface
