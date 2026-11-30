@@ -113,6 +113,8 @@ namespace GarrysMod
 			virtual double CheckNumberOpt( int iStackPos, double def ) = 0;
 			virtual int RegisterMetaTable( const char *name, ILuaObject *tbl ) = 0;
 			virtual void FormatError( const char *fmt, ... ) = 0;
+			virtual const char *GetStringSized( int iStackPos, size_t *iOutLen ) = 0;
+			virtual void PushStringSized( const char *val, size_t iLen ) = 0;
 		};
 
 		class CLuaInterface : public ILuaInterface
