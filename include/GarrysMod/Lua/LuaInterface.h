@@ -5,11 +5,15 @@
 #include "LuaBase.h"
 #include "SourceCompat.h"
 #include <list>
+#include "tier1/utlstack.h"
 
 namespace Bootil
 {
 	class Buffer;
 }
+
+#define LUA_MAX_TEMP_OBJECTS 32
+#define LUA_MAX_RETURN_OBJECTS 4
 
 struct lua_Debug;
 class CCommand;
@@ -24,11 +28,24 @@ namespace GarrysMod
 		class ILuaGameCallback;
 		class ILuaObject;
 
-		class ILuaThreadedCall
-		{
+		// A Threaded call that can be added to any ILuaInterface for callbacks or any other use case like Think hooks.
+		// NOTE: The ILuaThreadedCall is NEVER deleted by the Interface, you yourself have to decide when to delete it.
+		//       You should ONLY delete it inside of the Done or OnShutdown function!
+		class ILuaInterface;
+		abstract_class ILuaThreadedCall {
 		public:
-			virtual void Init( ) = 0; // NOTE: Always called on the main thread, so if you need to prepare something there, you can do it in here.
-			virtual void Run( ILuaBase* ) = 0; // NOTE: After the call was executed, it won't be deleted! So call `delete this;` or reuse it.
+			virtual ~ILuaThreadedCall() = default;
+
+			// Called every frame, to check if the call is done. Return true to mark them as done.
+			// NOTE: Don't call AddThreadedCall from inside here as it could break the iteration that the ILuaInterface is internally doing while calling this.
+			virtual bool IsDone() = 0;
+
+			// Called once after the it was marked as done, inside of here you should do cleanup
+			virtual void Done(ILuaInterface* LUA) = 0;
+
+			// Called from CLuaInterface::ShutdownThreadedCalls when the Lua Interface is closing.
+			// Cancel whatever you were doing and shut down.
+			virtual void OnShutdown() = 0;
 		};
 
 		class ILuaInterface : public ILuaBase
@@ -105,6 +122,7 @@ namespace GarrysMod
 			virtual void PreCreateTable( int arrelems, int nonarrelems ) = 0;
 			virtual void PushPooledString( int index ) = 0;
 			virtual const char *GetPooledString( int index ) = 0;
+			// IMPORTANT: This function isn't thread-safe!
 			virtual int AddThreadedCall( ILuaThreadedCall *call ) = 0; // NOTE: Returns the number of queried threaded calls.
 			virtual void AppendStackTrace( char *, unsigned int ) = 0;
 			virtual ConVar *CreateConVar( const char *name, const char *defaultValue, const char *helpString, int flags ) = 0;
@@ -136,35 +154,27 @@ namespace GarrysMod
 			}
 
 		private:
-			// vtable: 1 * sizeof(void **) = 4 (x86) or 8 (x86-64) bytes
-			// luabase: 1 * sizeof(LuaBase *) = 4 (x86) or 8 (x86-64) bytes
+			struct Path
+			{
+				char path[MAX_PATH];
+			};
 
-			// The purpose of all members that start with _ are unknown
-			int _1; // Always 1?
-			const char *m_sCurrentPath;
-			int _2; // Always 16?
-			int _3; // Always 0?
-			int m_iPushedPaths;
-			const char *m_sLastPath;
+			int m_nLuaErrorReporter = -1; // Always 1 since it's always the first registry reference.
+			CUtlStack<Path> m_CurrentPaths;
 			std::list<ILuaThreadedCall*> m_pThreadedCalls;
-
-#ifdef __APPLE__
-
-			size_t _4; // 1 * sizeof(size_t) = 4 (x86) or 8 (x86-64) bytes
-
-#endif
-
-			ILuaObject *m_pProtectedFunctionReturns[4];
-			ILuaObject *m_pTempObjects[32];
-			unsigned char m_iRealm; // CLIENT = 0, SERVER = 1, MENU = 2
-			ILuaGameCallback *m_pGameCallback;
-			char m_sPathID[32]; // lsv, lsc or LuaMenu
-			int m_iCurrentTempObject;
-			ILuaObject *m_pGlobal;
-			ILuaObject *m_pStringPool;
-			unsigned char m_iMetaTableIDCounter;
-			// Their index is based off their type. means m_MetaTables[Type::Entity] returns the Entity metatable though they can be NULL as its only filled by CreateMetaTableType.
-			GarrysMod::Lua::ILuaObject *m_pMetaTables[255];
+			ILuaObject* m_ProtectedFunctionReturns[LUA_MAX_RETURN_OBJECTS] = {nullptr};
+			ILuaObject* m_TempObjects[LUA_MAX_TEMP_OBJECTS] = {nullptr};
+			unsigned char m_iRealm = (unsigned char)2; // CLIENT = 0, SERVER = 1, MENU = 2
+			ILuaGameCallback* m_pGameCallback = nullptr;
+			char m_sPathID[32] = "LuaMenu"; // lsv, lsc or LuaMenu
+			int m_iCurrentTempObject = 0;
+			ILuaObject* m_pGlobal = nullptr;
+			ILuaObject* m_pStringPool = nullptr;
+			// But wait, theres more. In the next fields the metatables objects are saved but idk if it just has a field for each metatable or if it uses a map.
+			unsigned char m_iMetaTableIDCounter = Type::COUNT;
+			// Max number of metatables
+			static inline constexpr unsigned char MAX_METATABLES = 255; // Could use this but would be overkill: std::numeric_limits<decltype(m_iMetaTableIDCounter)>::max();
+			ILuaObject* m_pMetaTables[MAX_METATABLES] = {nullptr}; // Their index is based off their type. means m_MetaTables[Type::Entity] returns the Entity metatable.
 		};
 	}
 }
