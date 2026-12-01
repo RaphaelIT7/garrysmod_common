@@ -171,7 +171,7 @@ namespace GarrysMod
 			ILuaObject* m_pGlobal = nullptr;
 			ILuaObject* m_pStringPool = nullptr;
 			// But wait, theres more. In the next fields the metatables objects are saved but idk if it just has a field for each metatable or if it uses a map.
-			unsigned char m_iMetaTableIDCounter = Type::COUNT;
+			int m_iMetaTableIDCounter = Type::COUNT;
 			// Max number of metatables
 			static inline constexpr unsigned char MAX_METATABLES = 255; // Could use this but would be overkill: std::numeric_limits<decltype(m_iMetaTableIDCounter)>::max();
 			ILuaObject* m_pMetaTables[MAX_METATABLES] = {nullptr}; // Their index is based off their type. means m_MetaTables[Type::Entity] returns the Entity metatable.

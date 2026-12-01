@@ -2,22 +2,41 @@
 
 #define GMOD_LUASHARED_INTERFACE "LUASHARED003"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
 class LuaClientDatatableHook;
 class IGet;
 
+#if __has_include("Bootil/Bootil.h")
+#include "Bootil/Bootil.h"
+#else
 namespace Bootil
 {
-	struct AutoBuffer
+	class Buffer
 	{
-		void *m_pData;
-		unsigned int m_iSize;
-		unsigned int m_iPos;
-		unsigned int m_iWritten;
+	public:
+		virtual ~Buffer();
+		virtual void Clear();
+		virtual bool EnsureCapacity( uint64_t iSize );
+
+	protected:
+		void* m_pData;
+		uint64_t m_iSize;
+		uint64_t m_iPos;
+		uint64_t m_iWritten;
+	};
+
+	class AutoBuffer : public Buffer
+	{
+	public:
+		virtual ~AutoBuffer();
+		virtual void Clear();
+		virtual bool EnsureCapacity( uint64_t iSize );
 	};
 }
+#endif
 
 namespace GarrysMod
 {
@@ -46,19 +65,10 @@ namespace GarrysMod
 		{
 			~LuaFile();
 			int time;
-#ifdef WIN32
 			std::string name;
 			std::string source;
 			std::string contents;
-#else
-			const char *name;
-			const char *source;
-			const char *contents;
-#endif
 			Bootil::AutoBuffer compressed;
-#ifndef WIN32
-			int _unused; // never read or written to?
-#endif
 			unsigned int timesloadedserver;
 			unsigned int timesloadedclient;
 		};
